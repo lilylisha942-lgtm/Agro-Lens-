@@ -1,0 +1,6 @@
+{
+  "name": "AgroLens AI",
+  "description": "Intelligence for Agriculture — AI-powered crop disease detection, soil condition analysis, multilingual farming assistant, weather insights, and farm management.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

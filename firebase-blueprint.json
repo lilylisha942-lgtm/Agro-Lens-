@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Authenticated farmer profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "farmName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "locationName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "kn", "hi", "ta"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "ScanRecord": {
+      "title": "ScanRecord",
+      "description": "Crop leaf disease or soil condition AI scan record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scanType": {
+          "type": "string",
+          "enum": ["leaf", "soil"]
+        },
+        "predictedClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "displayLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["healthy", "unhealthy"]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "engine": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "symptoms": {
+          "type": "array"
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "preventiveMeasures": {
+          "type": "array"
+        },
+        "imageThumbnail": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "scanType",
+        "predictedClass",
+        "displayLabel",
+        "status",
+        "confidence",
+        "engine",
+        "summary",
+        "symptoms",
+        "recommendations",
+        "preventiveMeasures",
+        "createdAt"
+      ]
+    },
+    "CalendarTask": {
+      "title": "CalendarTask",
+      "description": "Farmer calendar task and scheduling item.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "taskDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "enum": ["irrigation", "fertilizing", "scouting", "harvest", "soil_care", "general"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "title", "taskDate", "category", "description", "completed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Private farmer profile and localization settings."
+    },
+    "/users/{userId}/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanRecord" },
+      "description": "Crop leaf disease and soil condition scans owned by the farmer."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CalendarTask" },
+      "description": "Farming calendar tasks owned by the farmer."
+    }
+  }
+}

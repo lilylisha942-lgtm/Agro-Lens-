@@ -1,0 +1,145 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidFarmerProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'farmName', 'locationName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && (!('farmName' in data) || (data.farmName is string && data.farmName.size() <= 140))
+        && (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 140))
+        && data.preferredLanguage in ['en', 'kn', 'hi', 'ta']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 500));
+    }
+
+    function isValidScanRecord(data, userId, scanId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'scanType', 'predictedClass', 'displayLabel',
+          'status', 'confidence', 'engine', 'summary', 'symptoms',
+          'recommendations', 'preventiveMeasures', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'scanType', 'predictedClass', 'displayLabel',
+          'status', 'confidence', 'engine', 'summary', 'symptoms',
+          'recommendations', 'preventiveMeasures', 'imageThumbnail', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == scanId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.scanType in ['leaf', 'soil']
+        && data.predictedClass is string && data.predictedClass.size() >= 1 && data.predictedClass.size() <= 100
+        && data.displayLabel is string && data.displayLabel.size() >= 1 && data.displayLabel.size() <= 120
+        && data.status in ['healthy', 'unhealthy']
+        && (data.confidence is int || data.confidence is float) && data.confidence >= 0 && data.confidence <= 100
+        && data.engine is string && data.engine.size() >= 1 && data.engine.size() <= 60
+        && data.summary is string && data.summary.size() <= 1500
+        && isValidStringList(data.symptoms, 8)
+        && isValidStringList(data.recommendations, 8)
+        && isValidStringList(data.preventiveMeasures, 8)
+        && (!('imageThumbnail' in data) || (data.imageThumbnail is string && data.imageThumbnail.size() <= 200000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCalendarTask(data, userId, taskId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'taskDate', 'category', 'description', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'taskDate', 'category', 'description', 'completed', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == taskId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.taskDate is string && data.taskDate.size() >= 8 && data.taskDate.size() <= 32
+        && data.category in ['irrigation', 'fertilizing', 'scouting', 'harvest', 'soil_care', 'general']
+        && data.description is string && data.description.size() <= 1000
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'farmName', 'locationName', 'preferredLanguage', 'updatedAt']);
+      allow delete: if false;
+
+      match /scans/{scanId} {
+        allow get: if isValidId(userId) && isValidId(scanId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(scanId)
+          && isOwner(userId)
+          && isValidScanRecord(incoming(), userId, scanId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(scanId) && isOwner(userId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidCalendarTask(incoming(), userId, taskId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidCalendarTask(incoming(), userId, taskId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'taskDate', 'category', 'description', 'completed', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+    }
+  }
+}
